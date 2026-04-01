@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Feign Text Live - Private Notes Edition</title>
+  <style>
+    :root {
+      --bg: #020617;
+      --panel: #111827;
+      --panel2: #1f2937;
+      --line: #334155;
+      --text: #e5e7eb;
+      --sub: #94a3b8;
+      --good: #16a34a;
+      --bad: #dc2626;
+      --blue: #2563eb;
+      --yellow: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: linear-gradient(180deg, #020617, #0f172a);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 18px; }
+    .top {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .title { font-size: 28px; font-weight: 800; }
+    .sub { color: var(--sub); margin-top: 4px; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid var(--line); background: #0b1220; color: var(--sub);
+      border-radius: 999px; padding: 8px 12px; font-size: 12px;
+    }
+    .layout { display: grid; grid-template-columns: 360px 1fr; gap: 16px; }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: rgba(17, 24, 39, 0.95);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    .sec { font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+    .small { font-size: 12px; color: var(--sub); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+    input, select, button, textarea {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--panel2);
+      color: var(--text);
+      padding: 12px;
+      font-size: 14px;
+    }
+    button { cursor: pointer; font-weight: 800; }
+    button:hover { opacity: .95; }
+    .green { background: #166534; }
+    .blue { background: #1d4ed8; }
+    .red { background: #991b1b; }
+    .yellow { background: #92400e; }
+    .box {
+      background: #0b1220; border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+    }
+    .stack { display: grid; gap: 8px; }
+    .player.dead { opacity: .55; border-color: #7f1d1d; }
+    .pill {
+      display: inline-block; margin-left: 6px; font-size: 12px; border: 1px solid var(--line);
+      border-radius: 999px; padding: 3px 8px; color: var(--sub);
+    }
+    .note {
+      border-left: 4px solid var(--good);
+      background: rgba(34,197,94,.08);
+      color: #dcfce7;
+      border-radius: 10px;
+      padding: 10px 12px;
+      line-height: 1.6;
+      white-space: pre-line;
+    }
+    .warn {
+      border-left-color: var(--yellow);
+      background: rgba(245,158,11,.08);
+      color: #fef3c7;
+    }
+    .danger {
+      border-left-color: var(--bad);
+      background: rgba(239,68,68,.08);
+      color: #fee2e2;
+    }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
+    .hidden { display: none !important; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="title">Feign Text Live</div>
+        <div class="sub">개인 메모형 밤 결과 버전</div>
+      </div>
+      <div class="chips">
+        <div class="chip" id="statusTag">연결 전</div>
+        <div class="chip" id="roomTag">방 코드 -</div>
+        <div class="chip" id="phaseTag">단계 -</div>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="stack">
+        <div class="card">
+          <div class="sec">1) 접속</div>
+          <div class="small" style="margin-bottom:8px;">아래 firebaseConfig는 이미 입력해두었음</div>
+          <input id="nicknameInput" placeholder="닉네임 입력" maxlength="12" />
+          <div style="height:8px"></div>
+          <input id="roomCodeInput" placeholder="4자리 방 코드" maxlength="4" />
+          <div style="height:8px"></div>
+          <div class="grid2">
+            <button id="createRoomBtn" class="green">방 만들기</button>
+            <button id="joinRoomBtn" class="blue">방 참가</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec">2) 내 정보</div>
+          <div class="box"><strong>닉네임:</strong> <span id="meName">-</span></div>
+          <div style="height:8px"></div>
+          <div class="box"><strong>내 ID:</strong> <span id="meId" class="mono">-</span></div>
+          <div style="height:8px"></div>
+          <div class="box"><strong>방장 여부:</strong> <span id="meHost">-</span></div>
+          <div style="height:12px"></div>
+          <div class="box">
+            <div class="small">내 역할</div>
+            <div style="font-size:22px; font-weight:800; margin-top:6px;" id="myRole">게임 시작 전</div>
+            <div class="small" id="myTeam" style="margin-top:4px;">진영 -</div>
+            <div style="margin-top:8px; line-height:1.6;" id="myRoleDesc">게임 시작 후 표시됨</div>
+          </div>
+        </div>
+
+        <div class="card" id="hostPanel">
+          <div class="sec">3) 방장 진행</div>
+          <div class="grid2">
+            <button id="startGameBtn" class="green">게임 시작</button>
+            <button id="toNightBtn" class="blue">밤 시작</button>
+            <button id="resolveNightBtn" class="yellow">밤 결과 처리</button>
+            <button id="toDayBtn" class="blue">낮 시작</button>
+            <button id="resolveVoteBtn" class="red">투표 결과 처리</button>
+            <button id="resetGameBtn" class="red">게임 초기화</button>
+          </div>
+          <div class="small" style="margin-top:10px;">안정성 때문에 방장이 단계 전환을 누르는 방식으로 유지</div>
+        </div>
+
+        <div class="card">
+          <div class="sec">4) 행동</div>
+          <select id="targetSelect"></select>
+          <div style="height:8px"></div>
+          <div class="grid2">
+            <button id="submitNightActionBtn" class="blue">밤 행동 제출</button>
+            <button id="submitVoteBtn" class="red">낮 투표 제출</button>
+          </div>
+          <div class="small" id="actionHint" style="margin-top:10px;">현재 단계에 맞춰 사용</div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="split">
+            <div class="box">
+              <div><strong>라운드:</strong> <span id="dayCount">0</span></div>
+              <div style="margin-top:6px;"><strong>현재 단계:</strong> <span id="phaseText">대기실</span></div>
+              <div style="margin-top:6px;"><strong>생존자 수:</strong> <span id="aliveCount">0</span></div>
+              <div style="margin-top:6px;"><strong>승리 진영:</strong> <span id="winnerText">없음</span></div>
+            </div>
+            <div class="note" id="phaseNotice">닉네임과 방 코드를 입력해서 시작하면 됨</div>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="card">
+            <div class="sec">플레이어</div>
+            <div id="playerList" class="stack"></div>
+          </div>
+          <div class="card">
+            <div class="sec">낮 투표 현황</div>
+            <div id="voteList" class="stack"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec">내 개인 메모</div>
+          <div class="small" style="margin-bottom:8px;">원작 느낌대로 밤 정보는 공개하지 않고 개인별로만 보여주도록 수정</div>
+          <div id="privateNoteBox" class="note warn">아직 개인 메모가 없습니다.</div>
+        </div>
+
+        <div class="card">
+          <div class="sec">공개 기록</div>
+          <div class="small" style="margin-bottom:8px;">낮에는 사망자, 투표 결과, 단계 진행 정도만 모두에게 공개</div>
+          <div id="logList" class="stack"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      updateDoc,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA4fz3e-YRW-nzrrZlkNjB4g7-bYz8dO6A",
+      authDomain: "feign-627fa.firebaseapp.com",
+      projectId: "feign-627fa",
+      storageBucket: "feign-627fa.firebasestorage.app",
+      messagingSenderId: "278858771225",
+      appId: "1:278858771225:web:127dec231b868e223e3388"
+    };
+
+    const ROLE_SET = {
+      villager: {
+        name: "시민",
+        team: "무고",
+        desc: "능력은 없지만 낮 토론과 투표로 임포스터를 찾아야 한다.",
+        actionType: "none"
+      },
+      doctor: {
+        name: "의사",
+        team: "무고",
+        desc: "밤에 한 명을 살리려 간다. 그 사람이 공격받았다면 실제로 살아난다.",
+        actionType: "protect"
+      },
+      mad_doctor: {
+        name: "광인",
+        team: "무고",
+        desc: "본인은 의사라고 믿지만 실제로는 아무도 살리지 못한다. 대신 본인에게는 가짜 성공 정보가 보일 수 있다.",
+        actionType: "fake_protect"
+      },
+      lookout: {
+        name: "감시자",
+        team: "무고",
+        desc: "밤에 한 집을 지켜보고 그 집에 누가 왔는지 개인적으로 확인한다.",
+        actionType: "watch"
+      },
+      impostor: {
+        name: "임포스터",
+        team: "임포스터",
+        desc: "밤에 한 집을 찾아가 제거를 시도한다.",
+        actionType: "kill"
+      }
+    };
+
+    const els = {
+      statusTag: document.getElementById("statusTag"),
+      roomTag: document.getElementById("roomTag"),
+      phaseTag: document.getElementById("phaseTag"),
+      nicknameInput: document.getElementById("nicknameInput"),
+      roomCodeInput: document.getElementById("roomCodeInput"),
+      createRoomBtn: document.getElementById("createRoomBtn"),
+      joinRoomBtn: document.getElementById("joinRoomBtn"),
+      meName: document.getElementById("meName"),
+      meId: document.getElementById("meId"),
+      meHost: document.getElementById("meHost"),
+      myRole: document.getElementById("myRole"),
+      myTeam: document.getElementById("myTeam"),
+      myRoleDesc: document.getElementById("myRoleDesc"),
+      hostPanel: document.getElementById("hostPanel"),
+      startGameBtn: document.getElementById("startGameBtn"),
+      toNightBtn: document.getElementById("toNightBtn"),
+      resolveNightBtn: document.getElementById("resolveNightBtn"),
+      toDayBtn: document.getElementById("toDayBtn"),
+      resolveVoteBtn: document.getElementById("resolveVoteBtn"),
+      resetGameBtn: document.getElementById("resetGameBtn"),
+      targetSelect: document.getElementById("targetSelect"),
+      submitNightActionBtn: document.getElementById("submitNightActionBtn"),
+      submitVoteBtn: document.getElementById("submitVoteBtn"),
+      actionHint: document.getElementById("actionHint"),
+      dayCount: document.getElementById("dayCount"),
+      phaseText: document.getElementById("phaseText"),
+      aliveCount: document.getElementById("aliveCount"),
+      winnerText: document.getElementById("winnerText"),
+      phaseNotice: document.getElementById("phaseNotice"),
+      playerList: document.getElementById("playerList"),
+      voteList: document.getElementById("voteList"),
+      privateNoteBox: document.getElementById("privateNoteBox"),
+      logList: document.getElementById("logList")
+    };
+
+    let app, db;
+    let roomUnsub = null;
+    const state = {
+      roomCode: "",
+      roomRef: null,
+      roomData: null,
+      playerId: localStorage.getItem("feign_private_player_id") || makeId(),
+      nickname: localStorage.getItem("feign_private_nickname") || ""
+    };
+    localStorage.setItem("feign_private_player_id", state.playerId);
+
+    initFirebase();
+    bindEvents();
+    hydrate();
+
+    function initFirebase() {
+      try {
+        app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        setStatus("Firebase 연결됨");
+      } catch (e) {
+        console.error(e);
+        setStatus("Firebase 설정 오류");
+        alert("firebaseConfig를 다시 확인하세요.");
+      }
+    }
+
+    function bindEvents() {
+      els.createRoomBtn.addEventListener("click", createRoom);
+      els.joinRoomBtn.addEventListener("click", joinRoom);
+      els.startGameBtn.addEventListener("click", startGame);
+      els.toNightBtn.addEventListener("click", goToNight);
+      els.resolveNightBtn.addEventListener("click", resolveNight);
+      els.toDayBtn.addEventListener("click", goToDay);
+      els.resolveVoteBtn.addEventListener("click", resolveVote);
+      els.resetGameBtn.addEventListener("click", resetGame);
+      els.submitNightActionBtn.addEventListener("click", submitNightAction);
+      els.submitVoteBtn.addEventListener("click", submitVote);
+    }
+
+    function hydrate() {
+      els.meId.textContent = state.playerId;
+      if (state.nickname) els.nicknameInput.value = state.nickname;
+    }
+
+    function makeId() { return Math.random().toString(36).slice(2, 10); }
+    function makeRoomCode() { return Math.floor(1000 + Math.random() * 9000).toString(); }
+    function setStatus(text) { els.statusTag.textContent = text; }
+    function roomDoc(code) { return doc(db, "feignTextRooms", code); }
+
+    function getNickname() {
+      const name = (els.nicknameInput.value || "").trim();
+      if (!name) {
+        alert("닉네임을 입력하세요.");
+        return "";
+      }
+      state.nickname = name;
+      localStorage.setItem("feign_private_nickname", name);
+      return name;
+    }
+
+    function buildPlayer(name, isHost) {
+      return {
+        id: state.playerId,
+        name,
+        isHost,
+        alive: true,
+        roleKey: "",
+        team: "",
+        connectedAt: Date.now()
+      };
+    }
+
+    async function createRoom() {
+      const nickname = getNickname();
+      if (!nickname) return;
+      let code = makeRoomCode();
+      let ref = roomDoc(code);
+      let snap = await getDoc(ref);
+      while (snap.exists()) {
+        code = makeRoomCode();
+        ref = roomDoc(code);
+        snap = await getDoc(ref);
+      }
+      await setDoc(ref, {
+        code,
+        createdAt: serverTimestamp(),
+        hostId: state.playerId,
+        phase: "lobby",
+        day: 0,
+        winner: "",
+        players: { [state.playerId]: buildPlayer(nickname, true) },
+        nightActions: {},
+        dayVotes: {},
+        publicLogs: ["방이 생성되었습니다."],
+        privateResults: {},
+        rolesAssigned: false
+      });
+      subscribeRoom(code);
+    }
+
+    async function joinRoom() {
+      const nickname = getNickname();
+      if (!nickname) return;
+      const code = (els.roomCodeInput.value || "").trim();
+      if (!/^\d{4}$/.test(code)) {
+        alert("방 코드는 4자리 숫자여야 합니다.");
+        return;
+      }
+      const ref = roomDoc(code);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        alert("해당 방이 없습니다.");
+        return;
+      }
+      const data = snap.data();
+      const players = data.players || {};
+      players[state.playerId] = players[state.playerId] || buildPlayer(nickname, false);
+      players[state.playerId].name = nickname;
+      players[state.playerId].connectedAt = Date.now();
+      await updateDoc(ref, { players });
+      subscribeRoom(code);
+    }
+
+    function subscribeRoom(code) {
+      if (roomUnsub) roomUnsub();
+      state.roomCode = code;
+      state.roomRef = roomDoc(code);
+      els.roomCodeInput.value = code;
+      roomUnsub = onSnapshot(state.roomRef, (snap) => {
+        if (!snap.exists()) return;
+        state.roomData = snap.data();
+        render();
+      }, (err) => {
+        console.error(err);
+        alert("실시간 동기화 오류가 발생했습니다. Firestore 규칙을 확인하세요.");
+      });
+    }
+
+    function currentMe() {
+      return state.roomData?.players?.[state.playerId] || null;
+    }
+
+    function isHost() {
+      return state.roomData?.hostId === state.playerId;
+    }
+
+    function alivePlayers() {
+      return Object.values(state.roomData?.players || {}).filter(p => p.alive);
+    }
+
+    function render() {
+      const room = state.roomData;
+      if (!room) return;
+      const me = currentMe();
+      const players = room.players || {};
+      const phase = room.phase || "lobby";
+      const myResult = room.privateResults?.[state.playerId] || "";
+
+      els.roomTag.textContent = `방 코드 ${room.code}`;
+      els.phaseTag.textContent = `단계 ${phaseToKorean(phase)}`;
+      els.dayCount.textContent = String(room.day || 0);
+      els.phaseText.textContent = phaseToKorean(phase);
+      els.aliveCount.textContent = String(Object.values(players).filter(p => p.alive).length);
+      els.winnerText.textContent = room.winner || "없음";
+
+      els.meName.textContent = me?.name || "-";
+      els.meHost.textContent = isHost() ? "예" : "아니오";
+      els.hostPanel.classList.toggle("hidden", !isHost());
+
+      if (me?.roleKey) {
+        const info = ROLE_SET[me.roleKey];
+        els.myRole.textContent = info?.name || me.roleKey;
+        els.myTeam.textContent = `진영 ${info?.team || me.team || "-"}`;
+        els.myRoleDesc.textContent = info?.desc || "";
+      } else {
+        els.myRole.textContent = "게임 시작 전";
+        els.myTeam.textContent = "진영 -";
+        els.myRoleDesc.textContent = "게임 시작 후 표시됨";
+      }
+
+      renderPlayers(players);
+      renderVotes(room.dayVotes || {}, players);
+      renderLogs(room.publicLogs || []);
+      renderTargetOptions(players, me, phase);
+      renderNotice(room, me, myResult);
+      els.privateNoteBox.textContent = myResult || "아직 개인 메모가 없습니다.";
+      els.privateNoteBox.className = `note ${myResult ? "" : "warn"}`;
+    }
+
+    function renderPlayers(playersObj) {
+      els.playerList.innerHTML = "";
+      const list = Object.values(playersObj).sort((a,b) => {
+        if (a.isHost && !b.isHost) return -1;
+        if (!a.isHost && b.isHost) return 1;
+        return (a.name || "").localeCompare(b.name || "");
+      });
+      list.forEach(p => {
+        const div = document.createElement("div");
+        div.className = `box player ${p.alive ? "" : "dead"}`;
+        div.innerHTML = `<strong>${escapeHtml(p.name)}</strong>
+          <span class="pill">${p.isHost ? "방장" : (p.alive ? "생존" : "사망")}</span>
+          ${!p.alive ? '<span class="pill">탈락</span>' : ''}`;
+        els.playerList.appendChild(div);
+      });
+    }
+
+    function renderVotes(dayVotes, players) {
+      els.voteList.innerHTML = "";
+      const entries = Object.entries(dayVotes || {});
+      if (!entries.length) {
+        const div = document.createElement("div");
+        div.className = "box";
+        div.textContent = "아직 투표가 없습니다.";
+        els.voteList.appendChild(div);
+        return;
+      }
+      entries.forEach(([voterId, targetId]) => {
+        const div = document.createElement("div");
+        div.className = "box";
+        div.textContent = `${players[voterId]?.name || voterId} → ${players[targetId]?.name || "기권"}`;
+        els.voteList.appendChild(div);
+      });
+    }
+
+    function renderLogs(logs) {
+      els.logList.innerHTML = "";
+      [...logs].slice().reverse().forEach(line => {
+        const div = document.createElement("div");
+        div.className = "box";
+        div.textContent = line;
+        els.logList.appendChild(div);
+      });
+    }
+
+    function renderTargetOptions(playersObj, me, phase) {
+      els.targetSelect.innerHTML = "";
+      const head = document.createElement("option");
+      head.value = "";
+      head.textContent = phase === "day" ? "투표 대상 선택" : "대상 선택";
+      els.targetSelect.appendChild(head);
+      Object.values(playersObj || {})
+        .filter(p => p.alive && p.id !== me?.id)
+        .forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p.id;
+          opt.textContent = `${p.name}의 집`;
+          els.targetSelect.appendChild(opt);
+        });
+    }
+
+    function renderNotice(room, me, myResult) {
+      const phaseNote = {
+        lobby: "방장이 게임 시작을 누르면 역할이 배정된다.",
+        night: "밤이다. 각자 능력을 제출하고 방장이 밤 결과 처리를 누르면 된다.",
+        day: "낮이다. 밤 정보는 각자 개인 메모만 보고 토론해야 한다.",
+        ended: "게임 종료 상태다. 방장이 초기화를 누르면 다시 시작할 수 있다."
+      };
+      const roleLine = me?.roleKey ? `내 역할: ${ROLE_SET[me.roleKey]?.name || me.roleKey}` : "내 역할: 아직 미배정";
+      const resultLine = myResult ? `최근 개인 메모가 아래에 표시되어 있다.` : "아직 개인 메모는 없다.";
+      els.phaseNotice.textContent = `${phaseNote[room.phase] || ""}\n${roleLine}\n${resultLine}`;
+      els.actionHint.textContent = room.phase === "night"
+        ? "밤 행동 대상 선택 후 제출"
+        : room.phase === "day"
+          ? "낮 투표 대상 선택 후 제출"
+          : "현재 단계에서는 행동 불가";
+    }
+
+    function phaseToKorean(phase) {
+      return ({ lobby: "대기실", night: "밤", day: "낮", ended: "종료" })[phase] || phase;
+    }
+
+    async function startGame() {
+      if (!guardHost()) return;
+      const room = state.roomData;
+      const playerList = Object.values(room.players || {});
+      if (playerList.length < 4) {
+        alert("최소 4명은 있어야 합니다.");
+        return;
+      }
+      const assigned = assignRoles(playerList);
+      const players = structuredClone(room.players || {});
+      assigned.forEach(({ id, roleKey }) => {
+        players[id].roleKey = roleKey;
+        players[id].team = ROLE_SET[roleKey].team;
+        players[id].alive = true;
+      });
+      await updateDoc(state.roomRef, {
+        players,
+        rolesAssigned: true,
+        phase: "night",
+        day: 1,
+        winner: "",
+        nightActions: {},
+        dayVotes: {},
+        privateResults: {},
+        publicLogs: ["게임이 시작되었습니다.", "1일차 밤이 시작되었습니다."]
+      });
+    }
+
+    function assignRoles(playerList) {
+      const ids = shuffle(playerList.map(p => p.id));
+      const count = ids.length;
+      let base;
+      if (count <= 5) {
+        base = ["impostor", "doctor", "mad_doctor", "lookout", "villager"];
+      } else if (count <= 7) {
+        base = ["impostor", "impostor", "doctor", "mad_doctor", "lookout", "villager", "villager"];
+      } else if (count <= 9) {
+        base = ["impostor", "impostor", "doctor", "mad_doctor", "lookout", "villager", "villager", "villager", "villager"];
+      } else {
+        base = ["impostor", "impostor", "impostor", "doctor", "mad_doctor", "lookout", "villager", "villager", "villager", "villager", "villager", "villager"];
+      }
+      const picked = shuffle(base.slice(0, count));
+      return ids.map((id, i) => ({ id, roleKey: picked[i] }));
+    }
+
+    async function goToNight() {
+      if (!guardHost()) return;
+      const room = state.roomData;
+      if (room.phase === "ended") return;
+      await updateDoc(state.roomRef, {
+        phase: "night",
+        nightActions: {},
+        dayVotes: {},
+        privateResults: {},
+        publicLogs: [...(room.publicLogs || []), `${room.day}일차 밤이 시작되었습니다.`]
+      });
+    }
+
+    async function goToDay() {
+      if (!guardHost()) return;
+      const room = state.roomData;
+      if (room.phase === "ended") return;
+      await updateDoc(state.roomRef, {
+        phase: "day",
+        dayVotes: {},
+        publicLogs: [...(room.publicLogs || []), `${room.day}일차 낮이 시작되었습니다.`]
+      });
+    }
+
+    async function submitNightAction() {
+      const room = state.roomData;
+      const me = currentMe();
+      if (!room || room.phase !== "night") {
+        alert("지금은 밤 행동을 제출할 수 없습니다.");
+        return;
+      }
+      if (!me?.alive) {
+        alert("탈락한 플레이어는 행동할 수 없습니다.");
+        return;
+      }
+      const info = ROLE_SET[me.roleKey] || ROLE_SET.villager;
+      if (info.actionType === "none") {
+        alert("이 역할은 밤 능력이 없습니다.");
+        return;
+      }
+      const targetId = els.targetSelect.value;
+      if (!targetId) {
+        alert("대상을 선택하세요.");
+        return;
+      }
+      const nightActions = { ...(room.nightActions || {}) };
+      nightActions[me.id] = {
+        actorId: me.id,
+        actorName: me.name,
+        roleKey: me.roleKey,
+        type: info.actionType,
+        targetId,
+        submittedAt: Date.now()
+      };
+      await updateDoc(state.roomRef, { nightActions });
+      alert("밤 행동이 제출되었습니다.");
+    }
+
+    async function submitVote() {
+      const room = state.roomData;
+      const me = currentMe();
+      if (!room || room.phase !== "day") {
+        alert("지금은 투표할 수 없습니다.");
+        return;
+      }
+      if (!me?.alive) {
+        alert("탈락한 플레이어는 투표할 수 없습니다.");
+        return;
+      }
+      const targetId = els.targetSelect.value;
+      if (!targetId) {
+        alert("투표 대상을 선택하세요.");
+        return;
+      }
+      const dayVotes = { ...(room.dayVotes || {}) };
+      dayVotes[me.id] = targetId;
+      await updateDoc(state.roomRef, { dayVotes });
+      alert("투표가 제출되었습니다.");
+    }
+
+    async function resolveNight() {
+      if (!guardHost()) return;
+      const room = state.roomData;
+      if (room.phase !== "night") {
+        alert("지금은 밤 결과를 처리할 수 없습니다.");
+        return;
+      }
+
+      const players = structuredClone(room.players || {});
+      const actions = Object.values(room.nightActions || {}).filter(a => players[a.actorId]?.alive && players[a.targetId]?.alive);
+      const privateResults = {};
+      const publicLogs = [...(room.publicLogs || [])];
+
+      const visitsByTarget = {};
+      const killByTarget = {};
+      const protectByTarget = {};
+      const fakeProtectByTarget = {};
+      const watchActions = [];
+
+      for (const action of actions) {
+        visitsByTarget[action.targetId] = visitsByTarget[action.targetId] || [];
+        visitsByTarget[action.targetId].push(action.actorId);
+        if (action.type === "kill") {
+          killByTarget[action.targetId] = killByTarget[action.targetId] || [];
+          killByTarget[action.targetId].push(action.actorId);
+        }
+        if (action.type === "protect") {
+          protectByTarget[action.targetId] = protectByTarget[action.targetId] || [];
+          protectByTarget[action.targetId].push(action.actorId);
+        }
+        if (action.type === "fake_protect") {
+          fakeProtectByTarget[action.targetId] = fakeProtectByTarget[action.targetId] || [];
+          fakeProtectByTarget[action.targetId].push(action.actorId);
+        }
+        if (action.type === "watch") watchActions.push(action);
+      }
+
+      const allAliveIds = Object.keys(players).filter(id => players[id].alive);
+      allAliveIds.forEach(id => privateResults[id] = "밤사이에 별다른 체감은 없었다.");
+
+      for (const targetId of allAliveIds) {
+        const target = players[targetId];
+        const killers = killByTarget[targetId] || [];
+        const doctors = protectByTarget[targetId] || [];
+        const fakes = fakeProtectByTarget[targetId] || [];
+
+        if (!killers.length && !doctors.length && !fakes.length) continue;
+
+        if (killers.length && doctors.length) {
+          privateResults[targetId] = `${target.name}의 집에 누군가 죽이러 왔지만, 다른 누군가가 살려줘서 살아남았다.`;
+        } else if (killers.length && !doctors.length && fakes.length) {
+          privateResults[targetId] = `${target.name}의 집에 누군가 죽이러 왔다. 또 다른 누군가가 살리려 온 것 같았지만 가짜 의사라서 결국 살지 못했다.`;
+        } else if (killers.length && !doctors.length) {
+          privateResults[targetId] = `${target.name}의 집에 누군가 죽이러 왔다.`;
+        } else if (!killers.length && doctors.length) {
+          privateResults[targetId] = `${target.name}의 집에 누군가 살리러 왔지만 실제 공격은 없었다.`;
+        } else if (!killers.length && !doctors.length && fakes.length) {
+          privateResults[targetId] = `${target.name}의 집에 누군가 살리러 온 듯한 흔적이 있었지만 실제로 달라진 것은 없었다.`;
+        }
+      }
+
+      for (const action of actions) {
+        const actor = players[action.actorId];
+        const target = players[action.targetId];
+        if (!actor?.alive || !target) continue;
+
+        if (action.type === "kill") {
+          const saved = (protectByTarget[action.targetId] || []).length > 0;
+          privateResults[action.actorId] = saved
+            ? `${target.name}의 집을 습격했지만 누군가가 살려서 실패했다.`
+            : `${target.name}의 집을 습격했다.`;
+        }
+
+        if (action.type === "protect") {
+          const attacked = (killByTarget[action.targetId] || []).length > 0;
+          privateResults[action.actorId] = attacked
+            ? `${target.name}을(를) 실제로 살려냈다.`
+            : `${target.name}을(를) 살리러 갔지만 공격은 없었다.`;
+        }
+
+        if (action.type === "fake_protect") {
+          privateResults[action.actorId] = Math.random() < 0.5
+            ? `${target.name}을(를) 살린 것처럼 보였다.`
+            : `${target.name}을(를) 살리러 갔지만 아무 일도 없었던 것처럼 보였다.`;
+        }
+      }
+
+      for (const watch of watchActions) {
+        const target = players[watch.targetId];
+        const visitors = (visitsByTarget[watch.targetId] || []).map(id => players[id]?.name).filter(Boolean);
+        privateResults[watch.actorId] = visitors.length
+          ? `${target.name}의 집에 방문한 사람: ${visitors.join(", ")}`
+          : `${target.name}의 집에 방문한 사람이 없었다.`;
+      }
+
+      const deadTonight = [];
+      Object.keys(killByTarget).forEach(targetId => {
+        const saved = (protectByTarget[targetId] || []).length > 0;
+        if (!saved && players[targetId]?.alive) {
+          players[targetId].alive = false;
+          deadTonight.push(targetId);
+        }
+      });
+
+      if (!deadTonight.length) {
+        publicLogs.push(`${room.day}일차 밤 결과: 아무도 죽지 않았다.`);
+      } else {
+        deadTonight.forEach(id => {
+          publicLogs.push(`${room.day}일차 밤 결과: ${players[id].name}이(가) 사망했다.`);
+        });
+      }
+
+      const winner = checkWinner(players);
+      await updateDoc(state.roomRef, {
+        players,
+        privateResults,
+        publicLogs,
+        phase: winner ? "ended" : "day",
+        winner: winner || "",
+        nightActions: {},
+        dayVotes: {}
+      });
+    }
+
+    async function resolveVote() {
+      if (!guardHost()) return;
+      const room = state.roomData;
+      if (room.phase !== "day") {
+        alert("지금은 투표 결과를 처리할 수 없습니다.");
+        return;
+      }
+      const players = structuredClone(room.players || {});
+      const votes = room.dayVotes || {};
+      const tally = {};
+      Object.values(votes).forEach(targetId => {
+        tally[targetId] = (tally[targetId] || 0) + 1;
+      });
+      const logs = [...(room.publicLogs || [])];
+      const sorted = Object.entries(tally).sort((a,b) => b[1] - a[1]);
+      if (!sorted.length) {
+        logs.push(`${room.day}일차 낮 결과: 아무도 처형되지 않았다.`);
+      } else {
+        const [topId, topVotes] = sorted[0];
+        const ties = sorted.filter(([,v]) => v === topVotes);
+        if (ties.length > 1) {
+          logs.push(`${room.day}일차 낮 결과: 동률이라 아무도 처형되지 않았다.`);
+        } else if (players[topId]?.alive) {
+          players[topId].alive = false;
+          logs.push(`${room.day}일차 낮 결과: ${players[topId].name}이(가) 투표로 탈락했다.`);
+        }
+      }
+      const winner = checkWinner(players);
+      await updateDoc(state.roomRef, {
+        players,
+        publicLogs: logs,
+        phase: winner ? "ended" : "night",
+        winner: winner || "",
+        dayVotes: {},
+        nightActions: {},
+        privateResults: {},
+        day: winner ? room.day : room.day + 1
+      });
+    }
+
+    function checkWinner(players) {
+      const alive = Object.values(players).filter(p => p.alive);
+      const impostors = alive.filter(p => p.team === "임포스터").length;
+      const innocents = alive.filter(p => p.team === "무고").length;
+      if (impostors === 0 && innocents > 0) return "무고 팀 승리";
+      if (impostors > 0 && impostors >= innocents) return "임포스터 팀 승리";
+      return "";
+    }
+
+    async function resetGame() {
+      if (!guardHost()) return;
+      const room = state.roomData;
+      const players = structuredClone(room.players || {});
+      Object.values(players).forEach(p => {
+        p.alive = true;
+        p.roleKey = "";
+        p.team = "";
+      });
+      await updateDoc(state.roomRef, {
+        players,
+        phase: "lobby",
+        day: 0,
+        winner: "",
+        rolesAssigned: false,
+        nightActions: {},
+        dayVotes: {},
+        privateResults: {},
+        publicLogs: ["게임이 초기화되었습니다."]
+      });
+    }
+
+    function guardHost() {
+      if (!state.roomData) {
+        alert("먼저 방에 들어가세요.");
+        return false;
+      }
+      if (!isHost()) {
+        alert("방장만 사용할 수 있습니다.");
+        return false;
+      }
+      return true;
+    }
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+  </script>
+</body>
+</html>
